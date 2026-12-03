@@ -1,0 +1,21 @@
+name: Build image
+on:
+  push:
+    branches: [main]
+    paths: [Dockerfile, .github/workflows/build.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - run: |
+          version=$(sed -n 's/^FROM caddy:\([0-9.]*\)-alpine.*/\1/p' Dockerfile)
+          image=ghcr.io/emslade/nas-caddy:$version
+          docker build -t "$image" --label org.opencontainers.image.source=https://github.com/emslade/nas-caddy .
+          docker run --rm "$image" caddy list-modules | grep -q dns.providers.desec
+          docker push "$image"
